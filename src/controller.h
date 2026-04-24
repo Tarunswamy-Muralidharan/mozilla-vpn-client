@@ -158,6 +158,7 @@ class Controller : public QObject, public LogSerializer {
   Q_INVOKABLE bool isActive() const { return m_state > StateOff; }
 
   const ServerData& currentServer() const { return m_serverData; }
+  const ControllerStatus& getStatus() const { return m_status; }
 
   bool enableDisconnectInConfirming() const {
     return m_enableDisconnectInConfirming;
@@ -179,7 +180,7 @@ class Controller : public QObject, public LogSerializer {
   QString logName() const override { return "Mozilla VPN backend logs"; }
   void logSerialize(QIODevice* device) override;
 
-  void getStatus(std::function<void(const ControllerStatus& s)>&& callback);
+  void refreshStatus();
 
   QString currentServerString() const;
 
@@ -213,12 +214,13 @@ class Controller : public QObject, public LogSerializer {
   // This is just for testing purposes.
   Q_PROPERTY(QString currentServerString READ currentServerString NOTIFY
                  currentServerChanged);
+  
+  Q_PROPERTY(ControllerStatus status READ getStatus NOTIFY statusUpdated);
 
  private slots:
   void handshakeTimeout();
   void connected(const QString& pubkey);
   void disconnected();
-  void statusUpdated(const ControllerStatus& status);
   void implInitialized(bool status, bool connected,
                        const QDateTime& connectionDate);
   void implPermRequired();
@@ -227,6 +229,7 @@ class Controller : public QObject, public LogSerializer {
  signals:
   void stateChanged();
   void errorChanged();
+  void statusUpdated(const ControllerStatus& status);
   void timestampChanged();
   void enableDisconnectInConfirmingChanged();
   void connectionRetryChanged();
@@ -303,6 +306,7 @@ class Controller : public QObject, public LogSerializer {
   QTimer m_handshakeTimer;
 
   QDateTime m_connectedTimeInUTC;
+  ControllerStatus m_status;
 
   State m_state = StateInitializing;
   ActivationPrincipal m_initiator = Null;

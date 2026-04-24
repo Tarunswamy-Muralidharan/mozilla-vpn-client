@@ -110,16 +110,15 @@ void Telemetry::initialize() {
 
 #ifndef MZ_MOBILE
   connect(controller, &Controller::recordDataTransferTelemetry, this,
-          [controller]() {
+          [controller, this]() {
             // On mobile, these metrics are recorded in the daemon process.
             Q_ASSERT(controller);
 
-            controller->getStatus([](const ControllerStatus& status) {
-              mozilla::glean::connection_health::data_transferred_tx
-                  .accumulate_single_sample(status.m_txBytes);
-              mozilla::glean::connection_health::data_transferred_rx
-                  .accumulate_single_sample(status.m_rxBytes);
-            });
+            // Record telementry on the next controllerStatusChanged signal.
+            QObject::connect(controller, &Controller::statusUpdated, this,
+                             &Telemetry::recordDataTransferTelemetry,
+                             Qt::SingleShotConnection);
+            controller->refreshStatus();
 
             QString trueCountryCode =
                 MozillaVPN::instance()->location()->countryCode();
@@ -134,6 +133,13 @@ void Telemetry::initialize() {
             }
           });
 #endif
+}
+
+void Telemetry::recordDataTransferTelemetry(const ControllerStatus& status) {
+  mozilla::glean::connection_health::data_transferred_tx
+      .accumulate_single_sample(status.m_txBytes);
+  mozilla::glean::connection_health::data_transferred_rx
+      .accumulate_single_sample(status.m_rxBytes);
 }
 
 void Telemetry::connectionStabilityEvent() {

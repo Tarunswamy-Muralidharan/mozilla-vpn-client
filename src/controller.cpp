@@ -168,7 +168,11 @@ void Controller::initialize() {
   connect(m_impl.get(), &ControllerImpl::permissionRequired, this,
           &Controller::implPermRequired);
   connect(m_impl.get(), &ControllerImpl::statusUpdated, this,
-          &Controller::statusUpdated);
+          [this](const ControllerStatus& status) {
+            logger.debug() << "Status updated";
+            m_status = status;
+            emit statusUpdated(status);
+          });
   connect(m_impl.get(), &ControllerImpl::backendFailure, this,
           &Controller::handleBackendFailure);
   connect(this, &Controller::stateChanged, this,
@@ -824,27 +828,14 @@ void Controller::cleanupBackendLogs() {
   }
 }
 
-void Controller::getStatus(std::function<void(const ControllerStatus&)>&& cb) {
+void Controller::refreshStatus() {
   logger.debug() << "check status";
 
-  std::function<void(const ControllerStatus&)> callback = std::move(cb);
-
-  bool requestStatus = m_getStatusCallbacks.isEmpty();
-
-  m_getStatusCallbacks.append(std::move(callback));
-
-  if (m_impl && requestStatus) {
+  if (m_impl) {
     m_impl->checkStatus();
-  }
-}
-
-void Controller::statusUpdated(const ControllerStatus& status) {
-  logger.debug() << "Status updated";
-  QList<std::function<void(const ControllerStatus&)>> list;
-
-  list.swap(m_getStatusCallbacks);
-  for (const std::function<void(const ControllerStatus&)>&func : list) {
-    func(status);
+  } else {
+    // Nothing changed - but emit it anyways.
+    emit statusUpdated(m_status);
   }
 }
 

@@ -93,8 +93,7 @@ void ConnectionHealth::stop() {
   m_dnsPingTimer.stop();
 }
 
-void ConnectionHealth::startActive(const QHostAddress& serverIpv4Gateway,
-                                   const QHostAddress& deviceIpv4Address) {
+void ConnectionHealth::startActive(const ControllerStatus& status) {
   logger.debug() << "ConnectionHealth active started";
 
   bool isNotOnOrOnPartial =
@@ -102,14 +101,14 @@ void ConnectionHealth::startActive(const QHostAddress& serverIpv4Gateway,
       MozillaVPN::instance()->controller()->state() !=
           Controller::StateOnPartial;
 
-  if (!serverIpv4Gateway.isNull() || isNotOnOrOnPartial) {
+  if (status.m_ipv4Gateway.isNull() || isNotOnOrOnPartial) {
     logger.info() << "ConnectionHealth not starting because no connection";
     return;
   }
 
-  m_currentGateway = serverIpv4Gateway;
-  m_deviceAddress = deviceIpv4Address;
-  m_pingHelper.start(serverIpv4Gateway.toString(), deviceIpv4Address.toString());
+  m_currentGateway = status.m_ipv4Gateway;
+  m_deviceAddress = status.m_ipv4Address;
+  m_pingHelper.start(m_currentGateway.toString(), m_deviceAddress.toString());
   m_noSignalTimer.start(PING_TIME_NOSIGNAL);
   m_healthCheckTimer.start(PING_TIME_UNSTABLE);
 
@@ -172,7 +171,8 @@ void ConnectionHealth::setStability(ConnectionStability stability) {
 }
 
 void ConnectionHealth::connectionStateChanged() {
-  Controller::State state = MozillaVPN::instance()->controller()->state();
+  Controller* controller = MozillaVPN::instance()->controller();
+  Controller::State state = controller->state();
   logger.debug() << "Connection state changed to" << state;
 
   if ((state != Controller::StateInitializing) &&
@@ -183,11 +183,10 @@ void ConnectionHealth::connectionStateChanged() {
   switch (state) {
     case Controller::StateOnPartial:
     case Controller::StateOn:
-      MozillaVPN::instance()->controller()->getStatus(
-          [this](const ControllerStatus& status) {
-            stop();
-            startActive(status.m_ipv4Gateway, status.m_ipv4Address);
-          });
+      QObject::connect(controller, &Controller::statusUpdated, this,
+                       &ConnectionHealth::startActive,
+                       Qt::SingleShotConnection);
+      controller->refreshStatus();
       break;
 
     case Controller::StateOff:
@@ -273,7 +272,10 @@ void ConnectionHealth::applicationStateChanged(Qt::ApplicationState state) {
 
       m_suspended = false;
       logger.debug() << "Resuming connection check from suspension";
-      startActive(m_currentGateway, m_deviceAddress);
+      ConnectionStatus st;
+      st.m_ipv4Address = m_deviceAddress;
+      st.m_ipv6Address = m_currentGateway
+      startActive(st);
       break;
 
     case Qt::ApplicationState::ApplicationSuspended:

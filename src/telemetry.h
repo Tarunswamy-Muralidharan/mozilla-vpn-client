@@ -8,6 +8,8 @@
 #include <QObject>
 #include <QTimer>
 
+class ControllerStatus;
+
 class Telemetry final : public QObject {
  public:
   Telemetry();
@@ -21,6 +23,7 @@ class Telemetry final : public QObject {
  private:
   void connectionStabilityEvent();
   void vpnSessionPingTimeout();
+  void recordDataTransferTelemetry(const ControllerStatus& status);
 
  private:
   QTimer m_connectionStabilityTimer;
