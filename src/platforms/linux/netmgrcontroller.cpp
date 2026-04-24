@@ -390,10 +390,16 @@ void NetmgrController::checkStatus() {
       QString("/sys/class/net/%1/statistics/tx_bytes").arg(WG_INTERFACE_NAME);
   QString rxPath =
       QString("/sys/class/net/%1/statistics/rx_bytes").arg(WG_INTERFACE_NAME);
-  uint64_t tx = readSysfsFile(txPath);
-  uint64_t rx = readSysfsFile(rxPath);
-  logger.info() << "Status:" << m_deviceIpv4Address << tx << rx;
-  emit statusUpdated(m_serverIpv4Gateway, m_deviceIpv4Address, tx, rx);
+
+  ControllerStatus st;
+  st.m_connected = true;
+  st.m_timestamp = guessUptime();
+  st.m_ipv4Gateway = m_serverIpv4Gateway;
+  st.m_ipv4Address = m_deviceIpv4Address;
+  st.m_rxBytes = readSysfsFile(rxPath);
+  st.m_txBytes = readSysfsFile(txPath);
+
+  emit statusUpdated(st);
 }
 
 QDateTime NetmgrController::guessUptime() {

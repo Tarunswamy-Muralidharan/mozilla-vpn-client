@@ -20,6 +20,32 @@
 class Controller;
 class ControllerImpl;
 
+class ControllerStatus {
+  Q_GADGET
+
+  Q_PROPERTY(bool connected MEMBER m_connected);
+  Q_PROPERTY(QDateTime timestamp MEMBER m_timestamp);
+  Q_PROPERTY(QHostAddress ipv4Address MEMBER m_ipv4Address);
+  Q_PROPERTY(QHostAddress ipv6Address MEMBER m_ipv6Address);
+  Q_PROPERTY(QHostAddress ipv4Gateway MEMBER m_ipv4Gateway);
+  Q_PROPERTY(QHostAddress ipv6Gateway MEMBER m_ipv6Gateway);
+  Q_PROPERTY(quint64 rxBytes MEMBER m_rxBytes);
+  Q_PROPERTY(quint64 txBytes MEMBER m_txBytes);
+
+ public:
+  ControllerStatus() {}
+  ControllerStatus(const QJsonObject& obj);
+
+  bool          m_connected;
+  QDateTime     m_timestamp;
+  QHostAddress  m_ipv4Address;
+  QHostAddress  m_ipv6Address;
+  QHostAddress  m_ipv4Gateway;
+  QHostAddress  m_ipv6Gateway;
+  quint64       m_rxBytes;
+  quint64       m_txBytes;
+};
+
 class Controller : public QObject, public LogSerializer {
   Q_OBJECT
   Q_DISABLE_COPY_MOVE(Controller)
@@ -153,10 +179,7 @@ class Controller : public QObject, public LogSerializer {
   QString logName() const override { return "Mozilla VPN backend logs"; }
   void logSerialize(QIODevice* device) override;
 
-  void getStatus(
-      std::function<void(const QString& serverIpv4Gateway,
-                         const QString& deviceIpv4Address, uint64_t txBytes,
-                         uint64_t rxBytes)>&& callback);
+  void getStatus(std::function<void(const ControllerStatus& s)>&& callback);
 
   QString currentServerString() const;
 
@@ -195,9 +218,7 @@ class Controller : public QObject, public LogSerializer {
   void handshakeTimeout();
   void connected(const QString& pubkey);
   void disconnected();
-  void statusUpdated(const QString& serverIpv4Gateway,
-                     const QString& deviceIpv4Address, uint64_t txBytes,
-                     uint64_t rxBytes);
+  void statusUpdated(const ControllerStatus& status);
   void implInitialized(bool status, bool connected,
                        const QDateTime& connectionDate);
   void implPermRequired();
@@ -315,11 +336,7 @@ class Controller : public QObject, public LogSerializer {
   PingHelper m_pingCanary;
   bool m_pingReceived = false;
 
-  QList<std::function<void(const QString& serverIpv4Gateway,
-                           const QString& deviceIpv4Address, uint64_t txBytes,
-                           uint64_t rxBytes)>>
-      m_getStatusCallbacks;
-
+  QList<std::function<void(const ControllerStatus&)>> m_getStatusCallbacks;
 };  // namespace Controller
 
 #endif  // CONTROLLER_H

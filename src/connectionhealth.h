@@ -55,8 +55,8 @@ class ConnectionHealth final : public QObject {
 
  private:
   void stop();
-  void startActive(const QString& serverIpv4Gateway,
-                   const QString& deviceIpv4Address);
+  void startActive(const QHostAddress& serverIpv4Gateway,
+                   const QHostAddress& deviceIpv4Address);
   void startIdle();
 
   void pingSentAndReceived(qint64 msec);
@@ -89,8 +89,8 @@ class ConnectionHealth final : public QObject {
   bool m_dnsPingInitialized = false;
 
   bool m_suspended = false;
-  QString m_currentGateway;
-  QString m_deviceAddress;
+  QHostAddress m_currentGateway;
+  QHostAddress m_deviceAddress;
 
   void recordMetrics(ConnectionStability stability);
 

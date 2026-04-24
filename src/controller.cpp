@@ -5,6 +5,8 @@
 #include "controller.h"
 
 #include <QFileInfo>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QNetworkInformation>
 
 #include "app.h"
@@ -822,16 +824,10 @@ void Controller::cleanupBackendLogs() {
   }
 }
 
-void Controller::getStatus(
-    std::function<void(const QString& serverIpv4Gateway,
-                       const QString& deviceIpv4Address, uint64_t txByte,
-                       uint64_t rxBytes)>&& a_callback) {
+void Controller::getStatus(std::function<void(const ControllerStatus&)>&& cb) {
   logger.debug() << "check status";
 
-  std::function<void(const QString& serverIpv4Gateway,
-                     const QString& deviceIpv4Address, uint64_t txBytes,
-                     uint64_t rxBytes)>
-      callback = std::move(a_callback);
+  std::function<void(const ControllerStatus&)> callback = std::move(cb);
 
   bool requestStatus = m_getStatusCallbacks.isEmpty();
 
@@ -842,20 +838,13 @@ void Controller::getStatus(
   }
 }
 
-void Controller::statusUpdated(const QString& serverIpv4Gateway,
-                               const QString& deviceIpv4Address,
-                               uint64_t txBytes, uint64_t rxBytes) {
+void Controller::statusUpdated(const ControllerStatus& status) {
   logger.debug() << "Status updated";
-  QList<std::function<void(const QString& serverIpv4Gateway,
-                           const QString& deviceIpv4Address, uint64_t txBytes,
-                           uint64_t rxBytes)> >
-      list;
+  QList<std::function<void(const ControllerStatus&)>> list;
 
   list.swap(m_getStatusCallbacks);
-  for (const std::function<void(
-           const QString& serverIpv4Gateway, const QString& deviceIpv4Address,
-           uint64_t txBytes, uint64_t rxBytes)>&func : list) {
-    func(serverIpv4Gateway, deviceIpv4Address, txBytes, rxBytes);
+  for (const std::function<void(const ControllerStatus&)>&func : list) {
+    func(status);
   }
 }
 
@@ -1097,4 +1086,18 @@ void Controller::forceDaemonSilentServerSwitch() {
   logger.debug() << "Server switch debug feature only available for iOS "
                     "and Android. Not sending message.";
 #endif
+}
+
+ControllerStatus::ControllerStatus(const QJsonObject& obj) {
+  m_connected = obj.value("connected").toBool();
+  if (m_connected) {
+    QString dateString = obj.value("date").toString();
+    m_timestamp = QDateTime::fromString(dateString, Qt::ISODate);
+  }
+  m_ipv4Address = QHostAddress(obj.value("deviceIpv4Address").toString());
+  m_ipv6Address = QHostAddress(obj.value("deviceIpv6Address").toString());
+  m_ipv4Gateway = QHostAddress(obj.value("serverIpv4Gateway").toString());
+  m_ipv6Gateway = QHostAddress(obj.value("serverIpv6Gateway").toString());
+  m_rxBytes = obj.value("rxBytes").toInteger();
+  m_txBytes = obj.value("txBytes").toInteger();
 }

@@ -93,8 +93,8 @@ void ConnectionHealth::stop() {
   m_dnsPingTimer.stop();
 }
 
-void ConnectionHealth::startActive(const QString& serverIpv4Gateway,
-                                   const QString& deviceIpv4Address) {
+void ConnectionHealth::startActive(const QHostAddress& serverIpv4Gateway,
+                                   const QHostAddress& deviceIpv4Address) {
   logger.debug() << "ConnectionHealth active started";
 
   bool isNotOnOrOnPartial =
@@ -102,14 +102,14 @@ void ConnectionHealth::startActive(const QString& serverIpv4Gateway,
       MozillaVPN::instance()->controller()->state() !=
           Controller::StateOnPartial;
 
-  if (serverIpv4Gateway.isEmpty() || isNotOnOrOnPartial) {
+  if (!serverIpv4Gateway.isNull() || isNotOnOrOnPartial) {
     logger.info() << "ConnectionHealth not starting because no connection";
     return;
   }
 
   m_currentGateway = serverIpv4Gateway;
   m_deviceAddress = deviceIpv4Address;
-  m_pingHelper.start(serverIpv4Gateway, deviceIpv4Address);
+  m_pingHelper.start(serverIpv4Gateway.toString(), deviceIpv4Address.toString());
   m_noSignalTimer.start(PING_TIME_NOSIGNAL);
   m_healthCheckTimer.start(PING_TIME_UNSTABLE);
 
@@ -184,14 +184,9 @@ void ConnectionHealth::connectionStateChanged() {
     case Controller::StateOnPartial:
     case Controller::StateOn:
       MozillaVPN::instance()->controller()->getStatus(
-          [this](const QString& serverIpv4Gateway,
-                 const QString& deviceIpv4Address, uint64_t txBytes,
-                 uint64_t rxBytes) {
-            Q_UNUSED(txBytes);
-            Q_UNUSED(rxBytes);
-
+          [this](const ControllerStatus& status) {
             stop();
-            startActive(serverIpv4Gateway, deviceIpv4Address);
+            startActive(status.m_ipv4Gateway, status.m_ipv4Address);
           });
       break;
 
