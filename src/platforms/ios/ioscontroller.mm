@@ -227,7 +227,7 @@ void IOSController::deactivate() {
 
 void IOSController::deleteOSTunnelConfig() { [impl deleteOSTunnelConfig]; }
 
-void IOSController::checkStatus(QObject* receiver) {
+void IOSController::checkStatus() {
   logger.debug() << "Checking status";
 
   if (m_checkingStatus) {
@@ -277,6 +277,8 @@ void IOSController::checkStatus(QObject* receiver) {
     st.m_ipv4Address = QHostAddress(QString::fromNSString(deviceIpv4Address));
     st.m_rxBytes = rxBytes;
     st.m_txBytes = txBytes;
+
+    emit statusUpdated(st);
   }];
 }
 
